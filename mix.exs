@@ -1,7 +1,7 @@
 defmodule DicebearLorelei.MixProject do
   use Mix.Project
 
-  @version "0.1.0"
+  @version "0.2.0"
   @source_url "https://github.com/cyril/dicebear_lorelei.ex"
 
   def project do
@@ -14,13 +14,10 @@ defmodule DicebearLorelei.MixProject do
       name: "DicebearLorelei",
       description: "Pure Elixir port of the DiceBear Lorelei avatar style",
       source_url: @source_url,
+      docs: docs(),
       package: package(),
       dialyzer: [plt_local_path: "priv/plts"]
     ]
-  end
-
-  def application do
-    [extra_applications: [:logger]]
   end
 
   defp deps do
@@ -31,11 +28,19 @@ defmodule DicebearLorelei.MixProject do
     ]
   end
 
+  defp docs do
+    [
+      main: "readme",
+      source_ref: "v#{@version}",
+      extras: ["README.md", "CHANGELOG.md", "LICENSE"]
+    ]
+  end
+
   defp package do
     [
       licenses: ["MIT"],
       links: %{"GitHub" => @source_url},
-      files: ~w(lib .formatter.exs mix.exs README.md LICENSE)
+      files: ~w(lib .formatter.exs mix.exs README.md CHANGELOG.md LICENSE)
     ]
   end
 end

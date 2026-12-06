@@ -1,102 +1,112 @@
 defmodule DicebearLorelei.Avatar do
   @moduledoc false
 
+  # Port of `createAvatar` (@dicebear/core, lib/core.js) specialised for the
+  # Lorelei style (@dicebear/lorelei, lib/index.js). The order of the calls to
+  # the generator is the one of upstream and must not change.
+
+  alias DicebearLorelei.Components
   alias DicebearLorelei.Prng
 
-  alias DicebearLorelei.Components.{
-    Beard,
-    Earrings,
-    Eyebrows,
-    Eyes,
-    Freckles,
-    Glasses,
-    Hair,
-    HairAccessories,
-    Head,
-    Mouth,
-    Nose
-  }
+  # Upstream Lorelei draws on a fixed 980×980 canvas with its origin at 0,0.
+  @size 980
+  @center div(@size, 2)
 
-  # -- constants (upstream Lorelei uses a fixed 980×980 canvas) -----------
+  @svg_open ~s|<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 #{@size} #{@size}" | <>
+              ~s|fill="none" shape-rendering="auto"|
 
-  @canvas_size 980
-  @canvas_origin 0
-  @canvas_center div(@canvas_size, 2)
-  @canvas_size_str Integer.to_string(@canvas_size)
-  @canvas_origin_str Integer.to_string(@canvas_origin)
-  @canvas_center_str Integer.to_string(@canvas_center)
-  @neg_canvas_size_str Integer.to_string(-@canvas_size)
-  @body_translate_x "10"
-  @body_translate_y "-60"
-  @beard_mouth_override "#ffffff"
+  # Licence notice of the design, as embedded by upstream in every avatar.
+  @metadata ~s|<metadata xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" | <>
+              ~s|xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" | <>
+              ~s|xmlns:dc="http://purl.org/dc/elements/1.1/" | <>
+              ~s|xmlns:dcterms="http://purl.org/dc/terms/">| <>
+              "<rdf:RDF><rdf:Description>" <>
+              "<dc:title>Lorelei</dc:title>" <>
+              "<dc:creator>Lisa Wischofsky</dc:creator>" <>
+              ~s|<dc:source xsi:type="dcterms:URI">| <>
+              "https://www.figma.com/community/file/1198749693280469639</dc:source>" <>
+              ~s|<dcterms:license xsi:type="dcterms:URI">| <>
+              "https://creativecommons.org/publicdomain/zero/1.0/</dcterms:license>" <>
+              "<dc:rights>Remix of „Lorelei” " <>
+              "(https://www.figma.com/community/file/1198749693280469639) " <>
+              "by „Lisa Wischofsky”, licensed under „CC0 1.0” " <>
+              "(https://creativecommons.org/publicdomain/zero/1.0/)</dc:rights>" <>
+              "</rdf:Description></rdf:RDF></metadata>"
 
-  # -- public (called only by DicebearLorelei) ----------------------------
+  @body_open ~s|<g transform="translate(10 -60)">|
 
-  @spec generate(map()) :: iodata()
-  def generate(options) do
-    prng = Prng.new(options.seed)
+  @spec generate(String.t(), map()) :: iodata()
+  def generate(seed, options) do
+    prng = Prng.new(seed)
 
-    {components, prng} = select_components(prng, options)
-    {colors, prng} = select_colors(prng, options)
-    colors = apply_beard_mouth_fix(components, colors)
+    {components, prng} = pick_components(prng, options)
+    {colors, prng} = pick_colors(prng, options)
+    colors = whiten_mouth_under_beard(components, colors)
 
-    body = build_body(components, colors)
-    {body, _prng} = apply_transforms(body, prng, options)
+    body =
+      [
+        [@body_open, Components.render(components, :hair, colors), "</g>"],
+        [@body_open, Components.render(components, :hair_accessories, colors), "</g>"]
+      ]
+      |> scale(options.scale)
+      |> flip(options.flip)
+      |> rotate(options.rotate)
+      |> translate(options.translate_x, options.translate_y)
+      |> background(pick_background(prng, options))
+      |> clip(options.radius, options.clip)
 
-    wrap_svg(body, options)
+    [@svg_open, size(options.size), ">", @metadata, body, "</svg>"]
   end
 
-  # -- component selection (order matches getComponents.js exactly) -------
+  # -- selection (lorelei: getComponents.js, getColors.js, onPostCreate.js) --
 
-  defp select_components(prng, opts) do
-    {hair, prng} = Prng.pick_tuple(prng, opts.hair)
-    {hair_acc, prng} = Prng.pick_tuple(prng, opts.hair_accessories)
-    {head, prng} = Prng.pick_tuple(prng, opts.head)
-    {eyes, prng} = Prng.pick_tuple(prng, opts.eyes)
-    {eyebrows, prng} = Prng.pick_tuple(prng, opts.eyebrows)
-    {earrings_v, prng} = Prng.pick_tuple(prng, opts.earrings)
-    {freckles_v, prng} = Prng.pick_tuple(prng, opts.freckles)
-    {nose, prng} = Prng.pick_tuple(prng, opts.nose)
-    {beard_v, prng} = Prng.pick_tuple(prng, opts.beard)
-    {mouth, prng} = Prng.pick_tuple(prng, opts.mouth)
-    {glasses_v, prng} = Prng.pick_tuple(prng, opts.glasses)
+  defp pick_components(prng, options) do
+    {hair, prng} = Prng.pick(prng, options.hair, nil)
+    {hair_accessories, prng} = Prng.pick(prng, options.hair_accessories, nil)
+    {head, prng} = Prng.pick(prng, options.head, nil)
+    {eyes, prng} = Prng.pick(prng, options.eyes, nil)
+    {eyebrows, prng} = Prng.pick(prng, options.eyebrows, nil)
+    {earrings, prng} = Prng.pick(prng, options.earrings, nil)
+    {freckles, prng} = Prng.pick(prng, options.freckles, nil)
+    {nose, prng} = Prng.pick(prng, options.nose, nil)
+    {beard, prng} = Prng.pick(prng, options.beard, nil)
+    {mouth, prng} = Prng.pick(prng, options.mouth, nil)
+    {glasses, prng} = Prng.pick(prng, options.glasses, nil)
 
-    {show_hair_acc?, prng} = Prng.bool(prng, opts.hair_accessories_probability)
-    {show_earrings?, prng} = Prng.bool(prng, opts.earrings_probability)
-    {show_freckles?, prng} = Prng.bool(prng, opts.freckles_probability)
-    {show_beard?, prng} = Prng.bool(prng, opts.beard_probability)
-    {show_glasses?, prng} = Prng.bool(prng, opts.glasses_probability)
+    {hair_accessories?, prng} = Prng.bool(prng, options.hair_accessories_probability)
+    {earrings?, prng} = Prng.bool(prng, options.earrings_probability)
+    {freckles?, prng} = Prng.bool(prng, options.freckles_probability)
+    {beard?, prng} = Prng.bool(prng, options.beard_probability)
+    {glasses?, prng} = Prng.bool(prng, options.glasses_probability)
 
     components = %{
-      hair: {hair, Hair},
-      hair_accessories: if(show_hair_acc?, do: {hair_acc, HairAccessories}),
-      head: {head, Head},
-      eyes: {eyes, Eyes},
-      eyebrows: {eyebrows, Eyebrows},
-      earrings: if(show_earrings?, do: {earrings_v, Earrings}),
-      freckles: if(show_freckles?, do: {freckles_v, Freckles}),
-      nose: {nose, Nose},
-      beard: if(show_beard?, do: {beard_v, Beard}),
-      mouth: {mouth, Mouth},
-      glasses: if(show_glasses?, do: {glasses_v, Glasses})
+      hair: hair,
+      hair_accessories: if(hair_accessories?, do: hair_accessories),
+      head: head,
+      eyes: eyes,
+      eyebrows: eyebrows,
+      earrings: if(earrings?, do: earrings),
+      freckles: if(freckles?, do: freckles),
+      nose: nose,
+      beard: if(beard?, do: beard),
+      mouth: mouth,
+      glasses: if(glasses?, do: glasses)
     }
 
     {components, prng}
   end
 
-  # -- color selection (order matches getColors.js exactly) ---------------
-
-  defp select_colors(prng, opts) do
-    {hair, prng} = pick_color(prng, opts.hair_color)
-    {skin, prng} = pick_color(prng, opts.skin_color)
-    {earrings, prng} = pick_color(prng, opts.earrings_color)
-    {eyebrows, prng} = pick_color(prng, opts.eyebrows_color)
-    {eyes, prng} = pick_color(prng, opts.eyes_color)
-    {freckles, prng} = pick_color(prng, opts.freckles_color)
-    {glasses, prng} = pick_color(prng, opts.glasses_color)
-    {mouth, prng} = pick_color(prng, opts.mouth_color)
-    {nose, prng} = pick_color(prng, opts.nose_color)
-    {hair_acc, prng} = pick_color(prng, opts.hair_accessories_color)
+  defp pick_colors(prng, options) do
+    {hair, prng} = pick_color(prng, options.hair_color)
+    {skin, prng} = pick_color(prng, options.skin_color)
+    {earrings, prng} = pick_color(prng, options.earrings_color)
+    {eyebrows, prng} = pick_color(prng, options.eyebrows_color)
+    {eyes, prng} = pick_color(prng, options.eyes_color)
+    {freckles, prng} = pick_color(prng, options.freckles_color)
+    {glasses, prng} = pick_color(prng, options.glasses_color)
+    {mouth, prng} = pick_color(prng, options.mouth_color)
+    {nose, prng} = pick_color(prng, options.nose_color)
+    {hair_accessories, prng} = pick_color(prng, options.hair_accessories_color)
 
     colors = %{
       hair: hair,
@@ -108,313 +118,157 @@ defmodule DicebearLorelei.Avatar do
       glasses: glasses,
       mouth: mouth,
       nose: nose,
-      hairAccessories: hair_acc
+      hair_accessories: hair_accessories
     }
 
     {colors, prng}
   end
 
-  defp pick_color(prng, color_tuple) do
-    {raw, prng} = Prng.pick_tuple(prng, color_tuple, :transparent)
-
-    color =
-      case raw do
-        :transparent -> "transparent"
-        hex when is_binary(hex) -> "#" <> hex
-      end
-
-    {color, prng}
+  defp pick_color(prng, colors) do
+    {color, prng} = Prng.pick(prng, colors, "transparent")
+    {css_color(color), prng}
   end
 
-  # -- post-create hook (matches onPostCreate.js) -------------------------
+  defp css_color("transparent"), do: "transparent"
+  defp css_color(hex), do: "#" <> hex
 
-  defp apply_beard_mouth_fix(components, colors) do
-    if components.beard != nil and colors.hair == colors.mouth do
-      %{colors | mouth: @beard_mouth_override}
-    else
-      colors
+  defp whiten_mouth_under_beard(%{beard: beard}, %{hair: color, mouth: color} = colors)
+       when beard != nil,
+       do: %{colors | mouth: "#ffffff"}
+
+  defp whiten_mouth_under_beard(_components, colors), do: colors
+
+  # -- background (core: core.js, utils/color.js) --------------------------
+
+  defp pick_background(prng, options) do
+    {type, prng} = Prng.pick(prng, options.background_type, "solid")
+    {colors, prng} = pick_background_colors(prng, options.background_color, type)
+
+    {min, max} = options.background_rotation |> Tuple.to_list() |> Enum.min_max(fn -> {0, 0} end)
+    {rotation, _prng} = Prng.integer(prng, min, max)
+
+    case colors do
+      {} -> nil
+      {primary} -> background_spec(type, primary, primary, rotation)
+      _ -> background_spec(type, elem(colors, 0), elem(colors, 1), rotation)
     end
   end
 
-  # -- SVG body assembly (matches create() in index.js) -------------------
-
-  defp build_body(components, colors) do
-    [
-      "<g transform=\"translate(",
-      @body_translate_x,
-      " ",
-      @body_translate_y,
-      ")\">",
-      render_component(components, :hair, colors),
-      "</g><g transform=\"translate(",
-      @body_translate_x,
-      " ",
-      @body_translate_y,
-      ")\">",
-      render_component(components, :hair_accessories, colors),
-      "</g>"
-    ]
-  end
-
-  defp render_component(components, name, colors) do
-    case Map.get(components, name) do
-      {variant, module} -> module.svg(variant, components, colors)
-      nil -> []
-    end
-  end
-
-  # -- core transforms (order matches core.js pipeline) -------------------
-
-  defp apply_transforms(body, prng, opts) do
-    {background, prng} = resolve_background(prng, opts)
-
-    body =
-      body
-      |> maybe_scale(opts.scale)
-      |> maybe_flip(opts.flip)
-      |> maybe_rotate(opts.rotate)
-      |> maybe_translate(opts.translate_x, opts.translate_y)
-      |> maybe_background(background)
-      |> maybe_clip(opts.radius, opts.clip)
-
-    {body, prng}
-  end
-
-  defp resolve_background(prng, opts) do
-    {bg_type, prng} = Prng.pick_tuple(prng, opts.background_type, "solid")
-    {bg_colors, prng} = pick_background_colors(prng, opts.background_color, bg_type)
-    {bg_rotation, prng} = pick_background_rotation(prng, opts.background_rotation)
-    {%{type: bg_type, colors: bg_colors, rotation: bg_rotation}, prng}
-  end
-
-  defp pick_background_rotation(prng, rotation) when tuple_size(rotation) == 0 do
-    Prng.integer(prng, 0, 0)
-  end
-
-  defp pick_background_rotation(prng, rotation) do
-    {min_val, max_val} = tuple_min_max(rotation)
-    Prng.integer(prng, min_val, max_val)
-  end
-
-  defp tuple_min_max(tuple) do
-    first = elem(tuple, 0)
-    last = tuple_size(tuple) - 1
-
-    Enum.reduce(1..last//1, {first, first}, fn i, {mn, mx} ->
-      v = elem(tuple, i)
-      {min(mn, v), max(mx, v)}
-    end)
-  end
-
-  defp pick_background_colors(prng, colors, bg_type) do
-    size = tuple_size(colors)
-
-    {shuffled, prng} =
-      cond do
-        size <= 1 ->
-          {_raw, prng} = Prng.next(prng)
-          {colors, prng}
-
-        size == 2 and bg_type == "gradientLinear" ->
-          {_raw, prng} = Prng.next(prng)
-          {colors, prng}
-
-        true ->
-          shuffle_tuple(prng, colors)
-      end
-
-    {primary, secondary} = background_pair(shuffled)
-    {{primary, secondary}, prng}
-  end
-
-  defp background_pair(tuple) when tuple_size(tuple) == 0 do
-    {"transparent", "transparent"}
-  end
-
-  defp background_pair(tuple) do
-    primary = "#" <> elem(tuple, 0)
-
-    secondary =
-      if tuple_size(tuple) > 1,
-        do: "#" <> elem(tuple, 1),
-        else: primary
-
-    {primary, secondary}
-  end
-
-  defp shuffle_tuple(prng, tuple) when tuple_size(tuple) <= 1 do
+  # Upstream always advances the generator twice here; only the second step
+  # decides the order of three colors or more.
+  defp pick_background_colors(prng, colors, type) do
     {_raw, prng} = Prng.next(prng)
-    {tuple, prng}
-  end
 
-  defp shuffle_tuple(prng, tuple) do
-    {raw, prng} = Prng.next(prng)
-    internal = Prng.new(Integer.to_string(raw))
-    list = Tuple.to_list(tuple)
-    last = length(list) - 1
-
-    {shuffled, _internal} =
-      Enum.reduce(last..1//-1, {list, internal}, fn i, {acc, p} ->
-        {j, p} = Prng.integer(p, 0, i)
-        vi = Enum.at(acc, i)
-        vj = Enum.at(acc, j)
-
-        acc =
-          acc
-          |> List.replace_at(i, vj)
-          |> List.replace_at(j, vi)
-
-        {acc, p}
-      end)
-
-    {List.to_tuple(shuffled), prng}
-  end
-
-  # -- SVG geometry transforms --------------------------------------------
-
-  defp maybe_scale(body, 100), do: body
-
-  defp maybe_scale(body, scale) do
-    pct = (scale - 100) / 100
-    tx = format_float(@canvas_center * pct * -1)
-    ty = format_float(@canvas_center * pct * -1)
-    sf = format_float(scale / 100)
-    ["<g transform=\"translate(", tx, " ", ty, ") scale(", sf, ")\">", body, "</g>"]
-  end
-
-  defp maybe_flip(body, false), do: body
-
-  defp maybe_flip(body, true) do
-    ["<g transform=\"scale(-1 1) translate(", @neg_canvas_size_str, " 0)\">", body, "</g>"]
-  end
-
-  defp maybe_rotate(body, 0), do: body
-
-  defp maybe_rotate(body, angle) do
-    a = Integer.to_string(angle)
-
-    [
-      "<g transform=\"rotate(",
-      a,
-      ", ",
-      @canvas_center_str,
-      ", ",
-      @canvas_center_str,
-      ")\">",
-      body,
-      "</g>"
-    ]
-  end
-
-  defp maybe_translate(body, 0, 0), do: body
-
-  defp maybe_translate(body, tx, ty) do
-    dx = format_float(@canvas_size * (tx / 100))
-    dy = format_float(@canvas_size * (ty / 100))
-    ["<g transform=\"translate(", dx, " ", dy, ")\">", body, "</g>"]
-  end
-
-  defp maybe_background(body, %{colors: {"transparent", _}}), do: body
-  defp maybe_background(body, %{colors: {_, "transparent"}}), do: body
-
-  defp maybe_background(body, %{colors: {primary, _secondary}, type: "solid"}) do
-    [
-      "<rect fill=\"",
-      primary,
-      "\" width=\"",
-      @canvas_size_str,
-      "\" height=\"",
-      @canvas_size_str,
-      "\" x=\"",
-      @canvas_origin_str,
-      "\" y=\"",
-      @canvas_origin_str,
-      "\" />",
-      body
-    ]
-  end
-
-  defp maybe_background(body, %{
-         colors: {primary, secondary},
-         type: "gradientLinear",
-         rotation: rot
-       }) do
-    [
-      "<rect fill=\"url(#backgroundLinear)\" width=\"",
-      @canvas_size_str,
-      "\" height=\"",
-      @canvas_size_str,
-      "\" x=\"",
-      @canvas_origin_str,
-      "\" y=\"",
-      @canvas_origin_str,
-      "\" />",
-      "<defs><linearGradient id=\"backgroundLinear\" gradientTransform=\"rotate(",
-      Integer.to_string(rot),
-      " 0.5 0.5)\">",
-      "<stop stop-color=\"",
-      primary,
-      "\"/>",
-      "<stop offset=\"1\" stop-color=\"",
-      secondary,
-      "\"/>",
-      "</linearGradient></defs>",
-      body
-    ]
-  end
-
-  defp maybe_clip(body, _radius, false), do: body
-
-  defp maybe_clip(body, radius, _clip) do
-    rx = format_float(@canvas_size * radius / 100)
-    ry = rx
-
-    [
-      "<mask id=\"viewboxMask\"><rect width=\"",
-      @canvas_size_str,
-      "\" height=\"",
-      @canvas_size_str,
-      "\" rx=\"",
-      rx,
-      "\" ry=\"",
-      ry,
-      "\" x=\"",
-      @canvas_origin_str,
-      "\" y=\"",
-      @canvas_origin_str,
-      "\" fill=\"#fff\" /></mask>",
-      "<g mask=\"url(#viewboxMask)\">",
-      body,
-      "</g>"
-    ]
-  end
-
-  # -- final SVG wrapper ---------------------------------------------------
-
-  @svg_open [
-    "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 ",
-    Integer.to_string(@canvas_size),
-    " ",
-    Integer.to_string(@canvas_size),
-    "\" fill=\"none\" shape-rendering=\"auto\""
-  ]
-
-  defp wrap_svg(body, %{size: nil}) do
-    [@svg_open, ">", body, "</svg>"]
-  end
-
-  defp wrap_svg(body, %{size: size}) do
-    s = Integer.to_string(size)
-    [@svg_open, " width=\"", s, "\" height=\"", s, "\">", body, "</svg>"]
-  end
-
-  # -- formatting ----------------------------------------------------------
-
-  defp format_float(value) when is_float(value) do
-    if value == Float.floor(value) do
-      Integer.to_string(trunc(value))
+    if tuple_size(colors) <= 1 or (tuple_size(colors) == 2 and type == "gradientLinear") do
+      {_raw, prng} = Prng.next(prng)
+      {colors, prng}
     else
-      Float.to_string(value)
+      Prng.shuffle(prng, colors)
     end
+  end
+
+  defp background_spec(_type, primary, secondary, _rotation)
+       when "transparent" in [primary, secondary],
+       do: nil
+
+  defp background_spec(type, primary, secondary, rotation),
+    do: {type, css_color(primary), css_color(secondary), rotation}
+
+  # -- transforms (core: utils/svg.js) -------------------------------------
+
+  defp size(nil), do: []
+
+  defp size(size),
+    do: [~s| width="|, Integer.to_string(size), ~s|" height="|, Integer.to_string(size), ?"]
+
+  defp scale(body, 100), do: body
+
+  defp scale(body, scale) do
+    # Upstream does not shift a body scaled to nothing.
+    offset = if scale == 0, do: "0", else: number(@center * ((scale - 100) / 100) * -1)
+
+    [
+      ~s|<g transform="translate(|,
+      offset,
+      " ",
+      offset,
+      ") scale(",
+      number(scale / 100),
+      ~s|)">|,
+      body,
+      "</g>"
+    ]
+  end
+
+  defp flip(body, false), do: body
+
+  defp flip(body, true),
+    do: [~s|<g transform="scale(-1 1) translate(-#{@size} 0)">|, body, "</g>"]
+
+  defp rotate(body, 0), do: body
+
+  defp rotate(body, angle) do
+    [
+      ~s|<g transform="rotate(|,
+      Integer.to_string(angle),
+      ~s|, #{@center}, #{@center})">|,
+      body,
+      "</g>"
+    ]
+  end
+
+  defp translate(body, 0, 0), do: body
+
+  defp translate(body, x, y) do
+    [
+      ~s|<g transform="translate(|,
+      number(@size * (x / 100)),
+      " ",
+      number(@size * (y / 100)),
+      ~s|)">|,
+      body,
+      "</g>"
+    ]
+  end
+
+  defp background(body, nil), do: body
+
+  defp background(body, {"solid", primary, _secondary, _rotation}) do
+    [~s|<rect fill="|, primary, ~s|" width="#{@size}" height="#{@size}" x="0" y="0" />|, body]
+  end
+
+  defp background(body, {"gradientLinear", primary, secondary, rotation}) do
+    [
+      ~s|<rect fill="url(#backgroundLinear)" width="#{@size}" height="#{@size}" x="0" y="0" />|,
+      ~s|<defs><linearGradient id="backgroundLinear" gradientTransform="rotate(|,
+      Integer.to_string(rotation),
+      ~s| 0.5 0.5)"><stop stop-color="|,
+      primary,
+      ~s|"/><stop offset="1" stop-color="|,
+      secondary,
+      ~s|"/></linearGradient></defs>|,
+      body
+    ]
+  end
+
+  defp clip(body, 0, false), do: body
+
+  defp clip(body, radius, _clip) do
+    corner = number(@size * radius / 100)
+
+    [
+      ~s|<mask id="viewboxMask"><rect width="#{@size}" height="#{@size}" rx="|,
+      corner,
+      ~s|" ry="|,
+      corner,
+      ~s|" x="0" y="0" fill="#fff" /></mask><g mask="url(#viewboxMask)">|,
+      body,
+      "</g>"
+    ]
+  end
+
+  # Formats a float as JavaScript does: whole numbers without a decimal part.
+  defp number(value) do
+    if value == trunc(value), do: Integer.to_string(trunc(value)), else: Float.to_string(value)
   end
 end

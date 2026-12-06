@@ -1,10 +1,10 @@
 defmodule DicebearLorelei.Components.Nose do
   @moduledoc false
 
-  @variants [:variant01, :variant02, :variant03, :variant04, :variant05, :variant06]
+  # Generated from @dicebear/lorelei 9.4.2 by scripts/extract_svg_data.mjs.
+  # Do not edit.
 
-  def variants, do: @variants
-
+  @spec svg(atom(), map(), map()) :: iodata()
   def svg(:variant01, _components, colors) do
     [
       "<path d=\"M597 505h1l3 15 3 26 8 13 6 12c2 5 2 10 5 14 3 5 5 10 5 16 0 9-6 17-14 20l-19 8c-5 3-9 5-15 5-5 0-11 0-13-5-2-2 0-4 2-5l12-3 16-5 13-5c6-2 9-8 7-14l-5-8-7-17-7-19c-4-8-6-17-5-26 0-7 1-15 4-22Z\" fill=\"",
@@ -52,6 +52,4 @@ defmodule DicebearLorelei.Components.Nose do
       "\"/>"
     ]
   end
-
-  def svg(_unknown, _components, _colors), do: []
 end

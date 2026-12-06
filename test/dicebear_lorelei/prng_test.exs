@@ -3,241 +3,129 @@ defmodule DicebearLorelei.PrngTest do
 
   alias DicebearLorelei.Prng
 
-  # ---------------------------------------------------------------------------
-  # new/1 — seed hashing
-  # ---------------------------------------------------------------------------
+  # Every expected value below was produced by lib/utils/prng.js of
+  # @dicebear/core 9.4.3.
 
-  describe "new/1" do
-    test "produces deterministic state from ASCII seed" do
-      assert %Prng{value: 595_565_380} = Prng.new("Felix")
-      assert %Prng{value: 1_057_944_975} = Prng.new("Mia")
-      assert %Prng{value: 25_701_511} = Prng.new("a")
-    end
-
-    test "produces deterministic state from multibyte UTF-8 seed" do
-      assert %Prng{value: -259_899_991} = Prng.new("🎲")
-    end
-
-    test "empty seed defaults to value 1" do
-      assert %Prng{value: 1} = Prng.new("")
-    end
-
-    test "long seed produces bounded 32-bit value" do
-      prng = Prng.new(String.duplicate("x", 1_000))
-      assert %Prng{value: 252_591_587} = prng
-    end
-
-    test "different seeds produce different states" do
-      seeds = ["Felix", "Mia", "a", "🎲", "alpha", "beta"]
-      values = Enum.map(seeds, fn s -> Prng.new(s).value end)
-      assert length(Enum.uniq(values)) == length(seeds)
-    end
+  defp sequence(seed, count) do
+    {values, _prng} = Enum.map_reduce(1..count, Prng.new(seed), fn _, prng -> Prng.next(prng) end)
+    values
   end
 
-  # ---------------------------------------------------------------------------
-  # next/1 — xorshift32 stepping
-  # ---------------------------------------------------------------------------
+  describe "new/1 and next/1" do
+    @sequences [
+      {"", [270_369, 67_601_921, 1_815_334_946]},
+      {"a", [-2_029_969_429, 997_596_981, -360_239_907]},
+      {"Felix", [-755_590_481, 902_575_550, -603_870_109]},
+      {"Mia", [-698_593_456, -1_451_593_237, 262_449_992]},
+      {"héllo", [956_361_407, -1_363_932_652, -786_096_113]},
+      {"日本語", [1_649_828_438, 1_838_014_040, 513_776_155]}
+    ]
 
-  describe "next/1" do
-    test "produces reference sequence from known seed" do
-      prng = Prng.new("Felix")
-      {v1, prng} = Prng.next(prng)
-      {v2, prng} = Prng.next(prng)
-      {v3, _prng} = Prng.next(prng)
-
-      assert v1 == -755_590_481
-      assert v2 == 902_575_550
-      assert v3 == -603_870_109
+    for {seed, expected} <- @sequences do
+      test "seed #{inspect(seed)} yields the upstream sequence" do
+        assert sequence(unquote(seed), 3) == unquote(expected)
+      end
     end
 
-    test "same state always yields same output" do
-      prng = Prng.new("Felix")
-      {a, prng_a} = Prng.next(prng)
-      {b, _} = Prng.next(prng_a)
-
-      {a2, prng_a2} = Prng.next(prng)
-      {b2, _} = Prng.next(prng_a2)
-
-      assert a == a2
-      assert b == b2
+    test "characters outside the BMP are hashed as UTF-16 surrogate pairs" do
+      assert sequence("🎲", 3) == [877_575_035, -2_028_243_061, -727_085_890]
+      assert sequence("a😀b", 3) == [-250_609_494, -777_143_000, -1_491_514_452]
     end
 
-    test "values stay within signed 32-bit range" do
-      prng = Prng.new("range_check")
+    test "only the first 1024 UTF-16 code units are hashed" do
+      expected = [-1_610_412_992, -253_133_787, 852_771_315]
 
-      {_, prng} =
-        Enum.reduce(1..1_000, {nil, prng}, fn _, {_, p} ->
-          {val, p} = Prng.next(p)
-          assert val >= -2_147_483_648
-          assert val <= 2_147_483_647
-          {val, p}
-        end)
+      assert sequence(String.duplicate("x", 1024), 3) == expected
+      assert sequence(String.duplicate("x", 1025), 3) == expected
+      assert sequence(String.duplicate("x", 100_000), 3) == expected
+      refute sequence(String.duplicate("x", 1023), 3) == expected
+    end
 
-      assert %Prng{} = prng
+    test "the limit may fall between the two halves of a surrogate pair" do
+      prefix = String.duplicate("😀", 511)
+
+      assert sequence(prefix <> "a", 3) == [16_798_306, 1_657_728_836, 1_542_433_335]
+      assert sequence(prefix <> "a😀", 3) == [1_225_021_653, -2_117_983_590, 2_008_975_890]
+      assert sequence(prefix <> "a😀" <> "tail", 3) == sequence(prefix <> "a😀", 3)
+    end
+
+    test "states stay within the signed 32-bit range" do
+      for value <- sequence("range", 1000) do
+        assert value in -2_147_483_648..2_147_483_647
+        assert value != 0
+      end
     end
   end
-
-  # ---------------------------------------------------------------------------
-  # integer/3 — bounded integer generation
-  # ---------------------------------------------------------------------------
 
   describe "integer/3" do
-    test "produces reference values from known seed" do
+    test "matches upstream" do
       prng = Prng.new("Felix")
-      {i1, prng} = Prng.integer(prng, 0, 47)
-      {i2, prng} = Prng.integer(prng, 0, 3)
-      {i3, prng} = Prng.integer(prng, 1, 100)
-      {i4, _prng} = Prng.integer(prng, -100, 100)
 
-      assert i1 == 15
-      assert i2 == 2
-      assert i3 == 36
-      assert i4 == -31
+      assert {3, prng} = Prng.integer(prng, 0, 9)
+      assert {72, prng} = Prng.integer(prng, 1, 100)
+      assert {-101, prng} = Prng.integer(prng, -360, 360)
+      assert {5, _prng} = Prng.integer(prng, 5, 5)
     end
 
-    test "returns exact value when min equals max" do
-      prng = Prng.new("test")
-      {result, _} = Prng.integer(prng, 5, 5)
-      assert result == 5
-    end
-
-    test "results stay within bounds over many iterations" do
-      prng = Prng.new("bounds_check")
-
-      Enum.reduce(1..1_000, prng, fn _, p ->
-        {val, p} = Prng.integer(p, 10, 20)
-        assert val >= 10
-        assert val <= 20
-        p
+    test "stays within the bounds" do
+      Enum.reduce(1..1000, Prng.new("bounds"), fn _, prng ->
+        {value, prng} = Prng.integer(prng, -3, 7)
+        assert value in -3..7
+        prng
       end)
     end
 
-    test "negative range is respected" do
-      prng = Prng.new("negative")
-
-      Enum.reduce(1..500, prng, fn _, p ->
-        {val, p} = Prng.integer(p, -100, -50)
-        assert val >= -100
-        assert val <= -50
-        p
-      end)
+    # Both states are followed by 2_147_483_647, the only output that upstream
+    # maps to `max + 1`.
+    test "exceeds the upper bound by one for the largest output, as upstream" do
+      for state <- [-697_516_825, 711_762_712] do
+        assert {2_147_483_647, _prng} = Prng.next(state)
+        assert {4, _prng} = Prng.integer(state, 0, 3)
+      end
     end
   end
-
-  # ---------------------------------------------------------------------------
-  # bool/2 — probability-based boolean
-  # ---------------------------------------------------------------------------
 
   describe "bool/2" do
-    test "likelihood 0 always returns false" do
+    test "matches upstream" do
       prng = Prng.new("Felix")
-      {result, _} = Prng.bool(prng, 0)
-      assert result == false
+
+      assert {false, prng} = Prng.bool(prng, 0)
+      assert {true, prng} = Prng.bool(prng, 100)
+      assert {true, _prng} = Prng.bool(prng, 50)
     end
 
-    test "likelihood 100 always returns true" do
-      prng = Prng.new("Felix")
-      {result, _} = Prng.bool(prng, 100)
-      assert result == true
-    end
-
-    test "likelihood 0 returns false for many seeds" do
-      for i <- 1..100 do
-        prng = Prng.new("seed_#{i}")
-        {result, _} = Prng.bool(prng, 0)
-        assert result == false
-      end
-    end
-
-    test "likelihood 100 returns true for many seeds" do
-      for i <- 1..100 do
-        prng = Prng.new("seed_#{i}")
-        {result, _} = Prng.bool(prng, 100)
-        assert result == true
-      end
-    end
-  end
-
-  # ---------------------------------------------------------------------------
-  # pick_tuple/2 and pick_tuple/3 — element selection
-  # ---------------------------------------------------------------------------
-
-  describe "pick_tuple/2" do
-    test "picks reference element from known seed" do
-      prng = Prng.new("Felix")
-      {picked, _} = Prng.pick_tuple(prng, {:a, :b, :c, :d})
-      assert picked == :b
-    end
-
-    test "always returns the only element from singleton tuple" do
-      for i <- 1..100 do
-        prng = Prng.new("seed_#{i}")
-        {picked, _} = Prng.pick_tuple(prng, {:only})
-        assert picked == :only
-      end
-    end
-
-    test "returns nil for empty tuple" do
-      prng = Prng.new("Felix")
-      {picked, _} = Prng.pick_tuple(prng, {})
-      assert picked == nil
-    end
-
-    test "picked element is always a member of the tuple" do
-      items = {:alpha, :beta, :gamma, :delta, :epsilon}
-      allowed = Tuple.to_list(items) |> MapSet.new()
-
-      Enum.reduce(1..200, Prng.new("membership"), fn _, p ->
-        {picked, p} = Prng.pick_tuple(p, items)
-        assert MapSet.member?(allowed, picked)
-        p
+    test "a likelihood of 0 is never true" do
+      Enum.reduce(1..500, Prng.new("never"), fn _, prng ->
+        assert {false, prng} = Prng.bool(prng, 0)
+        prng
       end)
     end
   end
 
-  describe "pick_tuple/3" do
-    test "returns fallback for empty tuple" do
+  describe "pick/3" do
+    test "matches upstream and advances the generator once per call" do
       prng = Prng.new("Felix")
-      {picked, _} = Prng.pick_tuple(prng, {}, :fallback)
-      assert picked == :fallback
+
+      assert {:b, prng} = Prng.pick(prng, {:a, :b, :c, :d}, nil)
+      assert {:fallback, prng} = Prng.pick(prng, {}, :fallback)
+      assert {:x, prng} = Prng.pick(prng, {:x}, nil)
+      assert {-667_603_963, _prng} = Prng.next(prng)
     end
 
-    test "ignores fallback when tuple is non-empty" do
-      prng = Prng.new("Felix")
-      {picked, _} = Prng.pick_tuple(prng, {:a, :b, :c, :d}, :fallback)
-      assert picked in [:a, :b, :c, :d]
+    test "returns the fallback when the index exceeds the tuple, as upstream" do
+      assert {:fallback, _prng} = Prng.pick(-697_516_825, {:a, :b}, :fallback)
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # Cross-seed determinism snapshots
-  # ---------------------------------------------------------------------------
+  describe "shuffle/2" do
+    test "matches upstream and advances the generator once per call" do
+      prng = Prng.new("Felix")
 
-  @reference_sequences %{
-    "alpha" => [-1_929_473_918, -2_093_940_395, -1_066_767_400, 792_397_648, -1_242_220_616],
-    "beta" => [960_008_644, 1_258_327_236, 161_222_792, -98_009_970, 1_116_638_226],
-    "gamma" => [1_410_336_369, -820_015_138, -496_089_812, 1_941_035_369, 1_527_216_583],
-    "delta" => [-156_059_270, -1_842_929_868, 1_240_816_980, -1_448_762_597, -1_524_665_608],
-    "epsilon" => [-1_634_492_446, 1_083_507_701, -39_967_872, 69_849_495, -42_009_126],
-    "zeta" => [630_756_762, -766_373_905, -430_644_936, 872_963_105, -838_852_857],
-    "eta" => [1_165_689_813, -2_059_953_163, -1_083_630_863, 450_259_370, 730_106_171],
-    "theta" => [1_205_765_683, 1_946_327_647, -832_285_029, -766_145_344, 444_209_638],
-    "iota" => [-2_095_113_104, 1_924_442_936, 497_500_913, 1_255_512_493, -974_688_515],
-    "kappa" => [1_464_395_318, 978_222_545, 1_266_631_243, -973_633_072, -1_384_127_114]
-  }
-
-  describe "determinism snapshots" do
-    for {seed, expected} <- @reference_sequences do
-      test "sequence for seed #{inspect(seed)} matches reference" do
-        prng = Prng.new(unquote(seed))
-
-        {values, _} =
-          Enum.map_reduce(1..5, prng, fn _, p ->
-            Prng.next(p)
-          end)
-
-        assert values == unquote(expected)
-      end
+      assert {{3, 7, 6, 2, 8, 5, 4, 1}, prng} = Prng.shuffle(prng, {1, 2, 3, 4, 5, 6, 7, 8})
+      assert {{}, prng} = Prng.shuffle(prng, {})
+      assert {{1}, prng} = Prng.shuffle(prng, {1})
+      assert {{1, 2}, prng} = Prng.shuffle(prng, {1, 2})
+      assert {-888_936_129, _prng} = Prng.next(prng)
     end
   end
 end

@@ -1,38 +1,10 @@
 defmodule DicebearLorelei.Components.Mouth do
   @moduledoc false
 
-  @variants [
-    :happy01,
-    :happy02,
-    :happy03,
-    :happy04,
-    :happy05,
-    :happy06,
-    :happy07,
-    :happy08,
-    :happy18,
-    :happy09,
-    :happy10,
-    :happy11,
-    :happy12,
-    :happy13,
-    :happy14,
-    :happy17,
-    :happy15,
-    :happy16,
-    :sad01,
-    :sad02,
-    :sad03,
-    :sad04,
-    :sad05,
-    :sad06,
-    :sad07,
-    :sad08,
-    :sad09
-  ]
+  # Generated from @dicebear/lorelei 9.4.2 by scripts/extract_svg_data.mjs.
+  # Do not edit.
 
-  def variants, do: @variants
-
+  @spec svg(atom(), map(), map()) :: iodata()
   def svg(:happy01, _components, colors) do
     [
       "<path d=\"m636 651-7 7c-7 8-14 16-23 23-8 7-17 13-27 16-11 4-23 4-35 3-16-2-31-5-45-12l-12-7c-1-2-1-4 1-5s6 0 8 1c12 4 24 8 37 9 17 2 34 2 50-3 8-2 15-6 21-10l24-17 8-5Z\" fill=\"",
@@ -248,6 +220,4 @@ defmodule DicebearLorelei.Components.Mouth do
       "\"/>"
     ]
   end
-
-  def svg(_unknown, _components, _colors), do: []
 end

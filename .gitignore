@@ -16,5 +16,11 @@ erl_crash.dump
 # Dialyzer
 /priv/plts/
 
-# Editor
+# Editor and OS
 .elixir_ls/
+.DS_Store
+
+# Node packages used by scripts/
+/node_modules/
+/package.json
+/package-lock.json

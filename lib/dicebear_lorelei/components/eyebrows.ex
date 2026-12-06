@@ -1,24 +1,10 @@
 defmodule DicebearLorelei.Components.Eyebrows do
   @moduledoc false
 
-  @variants [
-    :variant13,
-    :variant12,
-    :variant11,
-    :variant10,
-    :variant09,
-    :variant08,
-    :variant07,
-    :variant06,
-    :variant05,
-    :variant04,
-    :variant03,
-    :variant02,
-    :variant01
-  ]
+  # Generated from @dicebear/lorelei 9.4.2 by scripts/extract_svg_data.mjs.
+  # Do not edit.
 
-  def variants, do: @variants
-
+  @spec svg(atom(), map(), map()) :: iodata()
   def svg(:variant13, _components, colors) do
     [
       "<path d=\"m688 421 1 2-13 14c-7 6-14 10-22 14l-26 19-13 6-9 1-10 20-1 1-1-1c-2-5 0-13 1-19 2-6 2-12 8-16 3-3 7-3 10-5l31-20c8-6 16-11 25-13l19-3ZM371 430c9 0 19 0 28 2 9 1 17 4 26 6 5 2 10 1 15 2 8 0 15-1 23 2 8 2 16 3 23 6 12 3 24 5 35 11 0-2 0-4 2-6 2-1 5 0 6 2 5 7 8 17 11 25 1 4-2 9-6 9-5 1-8-4-12-6-5-2-7-7-12-9l-30-9-19-5-15-3-15-4-24-9-30-9-6-5Z\" fill=\"",
@@ -122,6 +108,4 @@ defmodule DicebearLorelei.Components.Eyebrows do
       "\"/>"
     ]
   end
-
-  def svg(_unknown, _components, _colors), do: []
 end

@@ -1,10 +1,10 @@
 defmodule DicebearLorelei.Components.Earrings do
   @moduledoc false
 
-  @variants [:variant01, :variant02, :variant03]
+  # Generated from @dicebear/lorelei 9.4.2 by scripts/extract_svg_data.mjs.
+  # Do not edit.
 
-  def variants, do: @variants
-
+  @spec svg(atom(), map(), map()) :: iodata()
   def svg(:variant01, _components, colors) do
     [
       "<path d=\"M216 569c5 0 10-1 14 2 3 2 5 5 4 9-2 4-6 7-11 7h-16c-5-1-9-3-11-7-1-4 2-7 5-9 5-2 10-1 15-2ZM229 592c3 1 7 3 7 7 0 3-1 6-4 7-5 4-11 4-17 6-5 1-10 2-14-1s-3-9 0-12c4-4 8-4 13-5s10-3 15-2ZM301 644h8c3 1 6 4 6 8 0 5-4 9-9 10-5 2-9-2-11-6-1-5 1-11 6-12Z\" fill=\"",
@@ -28,6 +28,4 @@ defmodule DicebearLorelei.Components.Earrings do
       "\"/>"
     ]
   end
-
-  def svg(_unknown, _components, _colors), do: []
 end

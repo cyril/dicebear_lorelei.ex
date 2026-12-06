@@ -1,10 +1,10 @@
 defmodule DicebearLorelei.Components.Beard do
   @moduledoc false
 
-  @variants [:variant01, :variant02]
+  # Generated from @dicebear/lorelei 9.4.2 by scripts/extract_svg_data.mjs.
+  # Do not edit.
 
-  def variants, do: @variants
-
+  @spec svg(atom(), map(), map()) :: iodata()
   def svg(:variant01, _components, colors) do
     [
       "<path d=\"M719 585c9 0 17 4 22 11a29 29 0 0 1-6 41c8 2 16 7 22 13 9 11 16 26 15 41-1 8-4 15-8 21-8 13-21 22-35 28l8 9c3 7 4 14 4 22-1 12-6 24-15 33a62 62 0 0 1-38 17c-10 1-21 1-31-2-1 7-3 15-6 22a58 58 0 0 1-70 26c-12-5-22-14-28-24-15 9-31 12-48 12-14 1-31 0-43-7-8-3-13-9-18-15-3-3-5-6-6-11-11 9-26 11-39 9-10-3-19-8-24-17-5-6-6-15-6-23h-14c-8-1-16-5-23-10-11-10-20-23-26-37-2-6-4-12-4-19 0-11 4-22 11-31-3-7-4-14-2-21 3-12 12-22 22-28 9-6 20-8 31-7 2-6 5-10 10-14 11-10 25-16 40-16 10 0 19 1 27 5 4-6 9-9 15-11 11-5 23-4 34 1 19 7 34 18 52 25 5 4 12 3 19 4s14 0 21-1c3-1 7-1 9-3l19-10 20-15c8-5 18-10 28-9 4 1 7 3 9 6a92 92 0 0 1 52-15Z\" fill=\"",
@@ -20,6 +20,4 @@ defmodule DicebearLorelei.Components.Beard do
       "\"/>"
     ]
   end
-
-  def svg(_unknown, _components, _colors), do: []
 end

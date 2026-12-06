@@ -177,6 +177,35 @@ defmodule DicebearLoreleiTest do
 
   # -- svg/2 : input validation ------------------------------------------
 
+  describe "svg/2 output" do
+    test "never contains the seed" do
+      seed = ~s(</svg><script>alert\("seed"\)</script>)
+      svg = DicebearLorelei.svg(seed, size: 64, background_color: ["b6e3f4"])
+
+      refute svg =~ "<script"
+      refute svg =~ "alert"
+    end
+
+    test "embeds the licence notice of the design" do
+      assert DicebearLorelei.svg("test") =~ "<dc:creator>Lisa Wischofsky</dc:creator>"
+    end
+
+    test "rounds the corners even when clipping is off" do
+      assert DicebearLorelei.svg("test", radius: 10, clip: false) =~ ~s(rx="98")
+      refute DicebearLorelei.svg("test", radius: 0, clip: false) =~ "viewboxMask"
+    end
+
+    test "draws nothing in a transparent color and no background with one" do
+      svg = DicebearLorelei.svg("test", hair_color: ["transparent"])
+      assert svg =~ ~s(fill="transparent")
+
+      refute DicebearLorelei.svg("test", background_color: ["transparent"]) =~ "<rect fill"
+
+      refute DicebearLorelei.svg("test", background_color: ["ff0000", "transparent"]) =~
+               "<rect fill"
+    end
+  end
+
   describe "svg/2 rejects invalid inputs" do
     test "raises on non-string seed" do
       assert_raise FunctionClauseError, fn -> DicebearLorelei.svg(123) end
@@ -184,6 +213,25 @@ defmodule DicebearLoreleiTest do
 
     test "raises on non-keyword options" do
       assert_raise FunctionClauseError, fn -> DicebearLorelei.svg("test", "bad") end
+
+      for opts <- [[1, 2], [{"size", 1}], [{:size, 1} | :tail]] do
+        assert_raise ArgumentError, ~r/expected a keyword list/, fn ->
+          DicebearLorelei.svg("test", opts)
+        end
+      end
+    end
+
+    test "raises on a seed that is not valid UTF-8" do
+      for seed <- [<<0xFF>>, "abc" <> <<0xC3>>, :crypto.hash(:sha256, "user")] do
+        assert_raise ArgumentError, ~r/invalid seed/, fn -> DicebearLorelei.svg(seed) end
+        assert_raise ArgumentError, ~r/invalid seed/, fn -> DicebearLorelei.data_uri(seed) end
+      end
+    end
+
+    test "does not take the seed from the options" do
+      assert_raise ArgumentError, ~r/unknown option :seed/, fn ->
+        DicebearLorelei.svg("test", seed: "other")
+      end
     end
 
     test "raises on unknown option key" do
@@ -307,6 +355,14 @@ defmodule DicebearLoreleiTest do
       assert DicebearLorelei.data_uri("seed") == DicebearLorelei.data_uri("seed")
     end
 
+    test "percent-encodes everything that could end or alter the URI" do
+      "data:image/svg+xml;utf8," <> encoded =
+        DicebearLorelei.data_uri("test", background_color: ["b6e3f4"])
+
+      assert encoded =~ ~r/\A[A-Za-z0-9%\-_.!~*'()]+\z/
+      assert URI.decode(encoded) == DicebearLorelei.svg("test", background_color: ["b6e3f4"])
+    end
+
     test "passes options through to svg generation" do
       uri = DicebearLorelei.data_uri("test", size: 64)
       decoded = URI.decode(uri)
@@ -317,24 +373,6 @@ defmodule DicebearLoreleiTest do
       assert_raise ArgumentError, fn ->
         DicebearLorelei.data_uri("test", size: -1)
       end
-    end
-  end
-
-  # -- PRNG compatibility (golden tests via public API) -------------------
-
-  describe "PRNG compatibility with upstream DiceBear JS" do
-    test "Felix produces consistent output across runs" do
-      svg = DicebearLorelei.svg("Felix")
-      hash = :erlang.phash2(svg)
-      assert hash == :erlang.phash2(DicebearLorelei.svg("Felix"))
-    end
-
-    test "multiple seeds produce distinct, stable hashes" do
-      hashes =
-        ~w(Felix Mia Chess Shogi Xiangqi)
-        |> Enum.map(fn seed -> :erlang.phash2(DicebearLorelei.svg(seed)) end)
-
-      assert length(Enum.uniq(hashes)) == 5
     end
   end
 end

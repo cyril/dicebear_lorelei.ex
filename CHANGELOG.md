@@ -5,6 +5,13 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-06
+
+### Changed
+
+- Elixir 1.16 or later is required: 1.14 and 1.15 no longer receive
+  security fixes. The code is unchanged.
+
 ## [0.2.0] - 2026-12-06
 
 The output is now byte-for-byte the one of `@dicebear/core` 9.4.3 with
@@ -48,14 +55,14 @@ listed under "Fixed", and all of them gain the licence notice.
 
 ### Removed
 
-- Internal modules `DicebearLorelei.Validation` (merged into
-  `DicebearLorelei.Options`) and `DicebearLorelei.Components.Renderer`
-  (replaced by `DicebearLorelei.Components`), and the unused `variants/0` and
-  catch-all clauses of the generated component modules.
+- Internal code with no public use: the separate validation and rendering
+  modules, now merged into others, and the unused functions and clauses of the
+  generated component modules.
 
 ## [0.1.0] - 2026-03-09
 
 Initial release.
 
+[0.2.1]: https://github.com/cyril/dicebear_lorelei.ex/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/cyril/dicebear_lorelei.ex/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/cyril/dicebear_lorelei.ex/releases/tag/v0.1.0

@@ -1,6 +1,6 @@
 # DicebearLorelei
 
-[![Elixir](https://img.shields.io/badge/elixir-~>_1.14-blueviolet.svg)](https://elixir-lang.org/)
+[![Elixir](https://img.shields.io/badge/elixir-~>_1.16-blueviolet.svg)](https://elixir-lang.org/)
 [![Hex Version](https://img.shields.io/hexpm/v/dicebear_lorelei.svg)](https://hex.pm/packages/dicebear_lorelei)
 [![Hex Docs](https://img.shields.io/badge/hex-docs-lightgreen.svg)](https://hexdocs.pm/dicebear_lorelei/)
 [![CI](https://github.com/cyril/dicebear_lorelei.ex/actions/workflows/elixir.yml/badge.svg?branch=main)](https://github.com/cyril/dicebear_lorelei.ex/actions)

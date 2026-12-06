@@ -1,14 +1,14 @@
 defmodule DicebearLorelei.MixProject do
   use Mix.Project
 
-  @version "0.2.0"
+  @version "0.2.1"
   @source_url "https://github.com/cyril/dicebear_lorelei.ex"
 
   def project do
     [
       app: :dicebear_lorelei,
       version: @version,
-      elixir: "~> 1.14",
+      elixir: "~> 1.16",
       start_permanent: Mix.env() == :prod,
       deps: deps(),
       name: "DicebearLorelei",
